@@ -94,11 +94,21 @@ shasum -a 256 dist/xyfy-txt-reader-v1.0.0.zip
 |----|----|
 | 文件 | `dist/xyfy-txt-reader-v1.0.1.zip` |
 | 大小 | **157 262 B** |
-| SHA-256 | `00242be0e52242de31d9a3b15808a4919da08bf1f6ffdd3e247b5a6e0f563dfb` |
 | 条目数 | 50 项（比 v1.0.0 多 `modules/text-cleaner.js`） |
-| 远端一致性 | 打 tag 后与 GitHub Release v1.0.1 附件 digest 核对 |
+| Release 附件 digest | `f421ff8417cb110ffd2ce678b0339d57e098b371cbffedbf6834c4b40bd76d29` |
 
-> v1.0.0 的指纹（供回滚核对）：151 445 B · `b61586bf…9bd8b167`。
+> **关于 SHA-256 不一致是正常的。** ZIP 会记录每个文件的修改时间，本机 `build:zip` 与 CI 重新打包的 mtime 不同，
+> 即使内容逐字节相同，**压缩包整体的 SHA-256 也会不同**（已实测：本地包与 Release 附件文件名、大小逐项一致，
+> 解包后实测解析正常）。**提审请下载 Release 附件**，并以附件的 digest 为准，不要拿本地算出的哈希去比对附件。
+>
+> 判断两包是否等价，比对"文件名 + 解压后大小"列表即可：
+>
+> ```bash
+> diff <(unzip -l 本地.zip   | awk 'NR>3 && $4!="" {print $1, $4}' | sort -k2) \
+>      <(unzip -l 附件.zip   | awk 'NR>3 && $4!="" {print $1, $4}' | sort -k2)
+> ```
+
+> v1.0.0 的指纹（供回滚核对）：151 445 B · Release 附件 `b61586bf…9bd8b167`。
 
 ### 1.2 本地自检命令
 
@@ -421,12 +431,16 @@ cd <你的仓库路径>
 git pull                     # 拿到 1.0.1 的版本号与 CHANGELOG
 npm install                  # 同步 lockfile
 npm test                     # 应看到「版本号一致…均为 1.0.1」
-npm run build:zip            # 生成 dist/xyfy-txt-reader-v1.0.1.zip
-shasum -a 256 dist/xyfy-txt-reader-v1.0.1.zip   # 应为 00242be0…563dfb
+npm run build:zip            # 生成本地 dist/xyfy-txt-reader-v1.0.1.zip
 ```
 
-> ⚠️ `dist/` 不入库，`git pull` **不会**带下 zip，必须本地 `build:zip` 一次。
-> 重打包会因 mtime 不同而改变 SHA——以你自己这次算出的值为准，与 Release 附件一致即可。
+> ⚠️ `dist/` 不入库，`git pull` **不会**带下 zip。但**提审时请用 GitHub Release 的附件**，
+> 不要用本地重新打的包：两者内容一致，压缩包哈希因 mtime 不同而不同（见 1.1）。
+>
+> ```bash
+> # 下载官方附件（推荐）
+> gh release download v1.0.1 -R xyfy/Xyfy.TxtReader -p "xyfy-txt-reader-v1.0.1.zip"
+> ```
 
 ### 8.2 Chrome Web Store
 
