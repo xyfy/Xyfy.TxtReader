@@ -1,7 +1,9 @@
-# Xyfy TXT Reader v1.0.0 发布手册
+# Xyfy TXT Reader v1.0.1 发布手册
 
-> 编写日期：2026-10-31 · 适用版本：**v1.0.0（能力冻结）** · 执行人：项目 owner
+> 编写日期：2026-10-31 · 最近更新：2026-12-01（v1.0.1） · 适用版本：**v1.0.1** · 执行人：项目 owner
 > 目标：把已经完成的代码交付，一步一步推到 Chrome Web Store 与 Edge Add-ons 上架。
+>
+> **v1.0.1 是修复版本**：双端已上架 v1.0.0，本次只需按「第 8 步：更新已上架版本」提交新包即可，无需重走首次提审。
 
 ## 关于本文里的命令路径（先读这段）
 
@@ -28,12 +30,12 @@ git rev-parse --show-toplevel  # 最可靠：直接打印仓库根目录
 
 | 状态 | 数量 | 说明 |
 |------|------|------|
-| 上架状态 | ✅ **双端已发布** | Chrome Web Store 与 Edge Add-ons 均已上线 v1.0.0 |
-| 代码与包 | ✅ 全部就绪 | 版本冻结完成，Release 已发，CI 全绿 |
+| 上架状态 | ✅ **双端已上架** | v1.0.0 已上线；**v1.0.1 待提交更新**（走第 8 步） |
+| 代码与包 | ✅ 全部就绪 | `1.0.1` 已打包，CI 全绿 |
 | Go/No-Go 检查项 | **13 / 13 已勾** | 商店素材已备齐 |
 | 商店素材 | ✅ **已就绪** | 图标有；**截图 5 张 + 宣传图 3 张已预置**（`store-assets/`，`git pull` 即得） |
 
-**双端已上架（Chrome Web Store + Edge Add-ons）。** 想换样张/风格时再按 2.5 节本地重新生成并提交更新。
+**v1.0.1 是修复版本，只需提交更新，不用重走首次提审。** 直接跳到 [第 8 步](#第-8-步更新已上架版本v101)。
 
 ---
 
@@ -90,11 +92,13 @@ shasum -a 256 dist/xyfy-txt-reader-v1.0.0.zip
 
 | 项 | 值 |
 |----|----|
-| 文件 | `dist/xyfy-txt-reader-v1.0.0.zip` |
-| 大小 | **151 445 B** |
-| SHA-256 | `b61586bf6200b71405201b11cbfa28d466c7ffb146532cee07f538eb9bd8b167` |
-| 条目数 | 49 项（含 6 个目录条目，实文件 43 个） |
-| 远端一致性 | ✅ 与 GitHub Release v1.0.0 附件 digest 逐字节一致 |
+| 文件 | `dist/xyfy-txt-reader-v1.0.1.zip` |
+| 大小 | **157 262 B** |
+| SHA-256 | `00242be0e52242de31d9a3b15808a4919da08bf1f6ffdd3e247b5a6e0f563dfb` |
+| 条目数 | 50 项（比 v1.0.0 多 `modules/text-cleaner.js`） |
+| 远端一致性 | 打 tag 后与 GitHub Release v1.0.1 附件 digest 核对 |
+
+> v1.0.0 的指纹（供回滚核对）：151 445 B · `b61586bf…9bd8b167`。
 
 ### 1.2 本地自检命令
 
@@ -105,16 +109,16 @@ shasum -a 256 dist/xyfy-txt-reader-v1.0.0.zip
 ls manifest.json && git rev-parse --show-toplevel
 
 # 1) 哈希是否与手册一致（macOS 用 shasum -a 256）
-sha256sum dist/xyfy-txt-reader-v1.0.0.zip
+sha256sum dist/xyfy-txt-reader-v1.0.1.zip
 
-# 2) manifest 版本是否为 1.0.0
-unzip -p dist/xyfy-txt-reader-v1.0.0.zip manifest.json | grep '"version"'
+# 2) manifest 版本是否为 1.0.1
+unzip -p dist/xyfy-txt-reader-v1.0.1.zip manifest.json | grep '"version"'
 
 # 3) manifest 是否在根目录（不能有顶层子目录）
-unzip -l dist/xyfy-txt-reader-v1.0.0.zip | head -6
+unzip -l dist/xyfy-txt-reader-v1.0.1.zip | head -6
 
 # 4) 是否混入了开发文件（应为空）
-unzip -l dist/xyfy-txt-reader-v1.0.0.zip | grep -E 'tests/|docs/|node_modules|\.git/|eslint|package\.json' || echo "OK: 无开发文件"
+unzip -l dist/xyfy-txt-reader-v1.0.1.zip | grep -E 'tests/|docs/|node_modules|\.git/|eslint|package\.json' || echo "OK: 无开发文件"
 
 # 5) 大小远小于 10 MB 上限
 ```
@@ -127,7 +131,7 @@ unzip -l dist/xyfy-txt-reader-v1.0.0.zip | grep -E 'tests/|docs/|node_modules|\.
 
 ```bash
 npm test && npm run lint && npm run build:zip
-shasum -a 256 dist/xyfy-txt-reader-v1.0.0.zip   # macOS；Linux 用 sha256sum
+shasum -a 256 dist/xyfy-txt-reader-v1.0.1.zip   # macOS；Linux 用 sha256sum
 # 然后必须同步更新 docs/rollback-runbook.md 第一节的 SHA-256，并替换 Release 附件
 ```
 
@@ -392,16 +396,78 @@ npm run lint # 期望：0 error（8 个 warning 为历史遗留，与 v0.8.1 持
 
 | 版本 | 文件 | 大小 | SHA-256 |
 |------|------|------|---------|
-| v0.8.1（回滚目标） | `dist/xyfy-txt-reader-v0.8.1.zip` | 149 080 B | `9fa0101b…d01b5fe` |
-| v1.0.0（当前） | `dist/xyfy-txt-reader-v1.0.0.zip` | 151 445 B | `b61586bf…9bd8b167` |
+| v1.0.0（v1.0.1 的回滚目标） | `dist/xyfy-txt-reader-v1.0.0.zip` | 151 445 B | `b61586bf…9bd8b167` |
+| v1.0.1（当前） | `dist/xyfy-txt-reader-v1.0.1.zip` | 157 262 B | `00242be0…563dfb` |
+| v0.8.1（兜底） | `dist/xyfy-txt-reader-v0.8.1.zip` | 149 080 B | `9fa0101b…d01b5fe` |
 
-**重要前提**：v1.0.0 与 v0.8.1 的**代码逻辑完全一致**，1.0 只是版本号与文档冻结。所以回滚到 0.8.1 在功能上零损失，只是版本号回落——这让 1.0 发布的实质风险很低。
+**重要前提**：v1.0.1 只改了解析器，未触碰存储、同步、进度等数据路径，schema 未变，因此回滚到 v1.0.0 不会造成数据不可读——只是噪声行与重复章节会重新出现。
 
 ### 三步回滚
 
-1. 商店后台 → 上传 v0.8.1 包 → 提审并标注「紧急回滚」（Chrome 1–24 h，Edge 1–3 天）。
-2. 仓库侧打标签 `git tag -a v1.0.1-rollback-to-0.8.1`，**不要删 v1.0.0**，保留审计痕迹。
+1. 商店后台 → 上传 v1.0.0 包 → 提审并标注「紧急回滚」（Chrome 1–24 h，Edge 1–3 天）。
+2. 仓库侧打标签 `git tag -a v1.0.2-rollback-to-1.0.0`，**不要删 v1.0.1**，保留审计痕迹。
 3. 回滚**不清除** IndexedDB 与 `chrome.storage`，用户书籍与进度不受影响。
+
+---
+
+## 第 8 步：更新已上架版本（v1.0.1）
+
+> 首次提审才需要走第 3–5 步。**已上架后发小版本，走这里。**
+
+### 8.1 先把包准备好（AI 已完成，你只需核对）
+
+```bash
+cd <你的仓库路径>
+git pull                     # 拿到 1.0.1 的版本号与 CHANGELOG
+npm install                  # 同步 lockfile
+npm test                     # 应看到「版本号一致…均为 1.0.1」
+npm run build:zip            # 生成 dist/xyfy-txt-reader-v1.0.1.zip
+shasum -a 256 dist/xyfy-txt-reader-v1.0.1.zip   # 应为 00242be0…563dfb
+```
+
+> ⚠️ `dist/` 不入库，`git pull` **不会**带下 zip，必须本地 `build:zip` 一次。
+> 重打包会因 mtime 不同而改变 SHA——以你自己这次算出的值为准，与 Release 附件一致即可。
+
+### 8.2 Chrome Web Store
+
+1. 打开 [开发者控制台](https://chrome.google.com/webstore/devconsole) → 选「Xyfy TXT Reader」。
+2. 左侧 **「软件包」→「上传新版本」** → 选 `xyfy-txt-reader-v1.0.1.zip`。
+3. 版本号会自动从 manifest 读取为 `1.0.1`（无需手填，也不允许回退版本号）。
+4. 左侧 **「商店发布情况」** 填本版更新说明（直接粘贴下方文案）。
+5. **「提交审核」**。审核通常 1–3 个工作日；修复类小版本有时更快。
+
+### 8.3 Microsoft Edge Add-ons
+
+1. 打开 [Partner Center](https://partner.microsoft.com/dashboard/microsoftedge/) → 选该扩展。
+2. **「更新」→「上传软件包」** → 选同一个 zip。
+3. 填更新说明 → **「提交」**。审核通常 1–3 个工作日。
+
+### 8.4 本版更新说明（直接粘贴）
+
+**Chrome / Edge 通用（简短版）：**
+
+```
+修复部分 TXT 文件导入后目录重复、正文混入分隔符与站点广告的问题。
+
+· 修复：同一章节被切成两份导致目录条目翻倍
+· 修复：==== 等分隔线与"请访问 xxx.com"类广告混入正文
+· 修复：正文开头重复显示章节标题
+
+已导入的书籍重新打开一次即按新规则解析。
+```
+
+**商店 Release Notes 字数受限时用这句：**
+
+```
+修复部分 TXT 导入后目录重复、正文混入分隔符与广告的问题。
+```
+
+### 8.5 提交后核对清单
+
+- [ ] 双端后台状态均为「审核中 / 已提交」
+- [ ] manifest 版本显示 `1.0.1`（不是 1.0.0）
+- [ ] GitHub Release v1.0.1 已产出，附件 digest 与本地 zip 一致
+- [ ] 审核通过后，在商店页面手动「安装」一次，导入一本盗版站 TXT 验证：目录不再翻倍、无 `====`、无广告
 
 ---
 
