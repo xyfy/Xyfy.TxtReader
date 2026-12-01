@@ -95,7 +95,7 @@ shasum -a 256 dist/xyfy-txt-reader-v1.0.0.zip
 | 文件 | `dist/xyfy-txt-reader-v1.0.1.zip` |
 | 大小 | **155 696 B** |
 | 条目数 | 50 项（比 v1.0.0 多 `modules/text-cleaner.js`） |
-| Release 附件 digest | 见 Release 页（重打标签后更新，本地包 `6a1e3d83…2d9875`） |
+| Release 附件 digest | `a816cfa95478c1c6c7ef48c4512929ff6226b5a365034460562e1e534ccccbd2` |
 
 > **关于 SHA-256 不一致是正常的。** ZIP 会记录每个文件的修改时间，本机 `build:zip` 与 CI 重新打包的 mtime 不同，
 > 即使内容逐字节相同，**压缩包整体的 SHA-256 也会不同**（已实测：本地包与 Release 附件文件名、大小逐项一致，
