@@ -11,7 +11,7 @@
 //     例如「第3章 他走了很久，直到天亮」，若只按行尾长度卡，这种行会整行变成目录项，
 //     几十万字的书能切出两万多"章"，目录渲染直接卡死。
 
-import { stripNoiseLines } from "./text-cleaner.js";
+import { stripSeparatorLines } from "./text-cleaner.js";
 
 const MAX_TITLE_LENGTH = 60;
 const LEADING_SPACE = "[ \\t\\u3000]*";
@@ -204,9 +204,10 @@ function fallbackChapters(text, chunkSize = FALLBACK_CHUNK_SIZE) {
  *             isFallback: boolean }}
  */
 export function parseChaptersWithMeta(text) {
-  // 先剔除版面分隔线与站点广告行，再做章节识别：否则 `====` 会被算进正文，
-  // 广告行也会跟着章节内容一起显示在阅读页里。
-  const normalized = stripNoiseLines(text.replace(/\r\n/g, "\n")).trim();
+  // 先剔除版面分隔线，再做章节识别：否则 `====` 会被算进正文显示在阅读页上。
+  // 注意这里只清结构性噪声（整行符号），不清广告词——广告识别靠模式匹配，
+  // 误删正文的代价远高于漏掉几行广告，交由用户自行处理。
+  const normalized = stripSeparatorLines(text.replace(/\r\n/g, "\n")).trim();
   const matches = collectMatches(normalized);
 
   if (!matches.length) {

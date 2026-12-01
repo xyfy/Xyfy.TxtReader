@@ -1,4 +1,4 @@
-// FR-M3 补充：盗版站导出的噪声行清洗（分隔线 / 站点广告 / 重复标签）
+// FR-M3 补充：版面分隔线清洗 + 重复章节标签合并
 //
 // 真实样本来自用户反馈的《我都满级号了，你们才刚穿越？》：
 //   ====================
@@ -8,11 +8,14 @@
 //   第1章 招新            ← 真正的正文标题
 //   江城大学。
 // 原实现会把每章切成「27 字空章 + 真正文」两份，540 项对应 270 章，
-// 且 `====` 与广告行都留在正文里。
+// 且 `====` 留在正文里。
+//
+// 注意：广告词清洗已被**有意移除**（见 modules/text-cleaner.js 头部说明）。
+// 本文件末尾有断言守护这一点：含广告话术的行必须原样保留。
 
 import assert from "node:assert/strict";
 import { parseChaptersWithMeta } from "../modules/chapter-parser.js";
-import { isAdLine, isSeparatorLine, stripNoiseLines } from "../modules/text-cleaner.js";
+import { isSeparatorLine, stripSeparatorLines } from "../modules/text-cleaner.js";
 
 /** 按站方导出的真实格式造一本书 */
 function buildPiratedBook(chapterCount = 3) {
@@ -25,7 +28,6 @@ function buildPiratedBook(chapterCount = 3) {
       "",
       `第${i}章 测试标题${i}`,
       `这是第${i}章的正文第一句。`,
-      "更多精彩内容，请访问s🎺to55.c💻om",
       `这是第${i}章的正文最后一句。`
     );
   }
@@ -43,54 +45,13 @@ function run() {
   }
   console.log("✓ 版面分隔线识别准确");
 
-  // ---------- 广告行识别 ----------
-  const ads = [
-    "查看最新章节，请访问s🎺to55.c💻om",
-    "更多精彩内容，请访问兔兔思阅读",
-    "获取最新章节更新，请访问𝕊𝕥𝕠5️⃣5️⃣.𝕔𝕠𝕞",
-    "𝐒𝐓𝐎𝟓𝟓.𝐂𝐎𝐌让您轻松阅读最新小说",
-    "本章节来源于s🌶️to55.co💫m",
-    "思维兔阅读为您带来最新章节",
-    "s🎶to55.co☕️m第一时间更新，精彩不容错过",
-    "请到sto🌈55.c🍈om查看完整章节",
-    "𝐬𝐭𝐨𝟓𝟓.𝐜𝐨𝐦为您带来最新章节",
-    "兔兔思阅读第一时间更新，精彩不容错过"
-  ];
-  for (const line of ads) {
-    assert.ok(isAdLine(line), `广告行未识别：${line}`);
-  }
-
-  // 正常正文 / 对白 / 系统提示不能被误删（都是真实样本里出现过的句子）
-  const normalLines = [
-    "“本台记者喻文波为您报导！”",
-    "“为您服务，是奈亚的荣幸。”",
-    "“只需您一声令下，吾等为您前驱！”",
-    "【正在为您随机筛选避难城特性……】",
-    "【她希望通过这场反击，为您缴获敌方的X-9中型星际母舰！】",
-    "【她希望成为您管理避难城的助手，帮助您处理避难城事务，为您分忧解难！】",
-    "他四十年的心血，尽在于此。",
-    "秉承著宁浪费不错过的原则，余烬再次消费。",
-    "在极短时间内接受自己重生归来的现实后，尹瑶第一时间便打听起余烬的下落。",
-    "“这次的头盔数量很多，即便我们第一时间组织力量拦截，也仍有相当一部分头盔流入民众手中。”",
-    "有的人，一旦错过就不在。",
-    "“走过路过不要错过！”",
-    "“我能为您，为黎明城，为蓝星文明，做点什么！”",
-    "“尼尔愿率领进化者军团，前往天神城，为您镇压一切！”"
-  ];
-  for (const line of normalLines) {
-    assert.ok(!isAdLine(line), `正常正文被误判为广告：${line}`);
-  }
-  console.log("✓ 站点广告识别准确，14 类正常正文零误伤");
-
-  // ---------- 清洗后正文保持原样 ----------
+  // ---------- 清洗只删分隔线 ----------
   const raw = buildPiratedBook(2);
-  const cleaned = stripNoiseLines(raw);
+  const cleaned = stripSeparatorLines(raw);
   assert.ok(!cleaned.includes("===="), "清洗后不应残留分隔线");
-  assert.ok(!cleaned.includes("sto55"), "清洗后不应残留广告");
   assert.ok(cleaned.includes("这是第1章的正文第一句。"), "清洗不应删掉正文");
   assert.ok(cleaned.includes("这是第2章的正文最后一句。"), "清洗不应删掉正文");
-  assert.ok(!cleaned.includes("来源: "), "导出元信息应被清掉");
-  console.log("✓ 清洗只删噪声，正文完整保留");
+  console.log("✓ 清洗只删分隔线，正文完整保留");
 
   // ---------- 章节不被重复切分 ----------
   const parsed = parseChaptersWithMeta(buildPiratedBook(3));
@@ -114,7 +75,6 @@ function run() {
     );
     assert.ok(chapter.content.length > 0, `章节不应为空：${chapter.title}`);
   }
-  // 每章说明第一句都要在
   for (let i = 1; i <= 3; i += 1) {
     assert.ok(
       parsed.chapters[i - 1].content.includes(`这是第${i}章的正文第一句。`),
@@ -145,7 +105,10 @@ function run() {
     2,
     `装饰符差异的重复标签也应合并，期望 2 章，实际 ${decoratedParsed.chapters.length}`
   );
-  assert.deepEqual(decoratedParsed.chapters.map((c) => c.title), ["第12章 忠诚！", "第87章 黎明城（310求首订）"]);
+  assert.deepEqual(
+    decoratedParsed.chapters.map((c) => c.title),
+    ["第12章 忠诚！", "第87章 黎明城（310求首订）"]
+  );
   console.log("✓ 装饰符/截断括号差异的重复标签可正确配对");
 
   // ---------- 正常书不受影响 ----------
@@ -159,14 +122,32 @@ function run() {
   // 相邻两章同名但中间有正文时不能合并
   const sameName = ["第1章 序", "正文一。", "", "第1章 序", "正文二。"].join("\n");
   const sameNameParsed = parseChaptersWithMeta(sameName);
-  assert.equal(
-    sameNameParsed.chapters.length,
-    2,
-    "中间有正文的同名标题不应被合并掉"
-  );
+  assert.equal(sameNameParsed.chapters.length, 2, "中间有正文的同名标题不应被合并掉");
   console.log("✓ 中间有正文的同名标题不被误合并");
 
-  console.log("noise cleaning tests passed (分隔线/广告/重复标签)");
+  // ---------- 守护：广告与类似广告的正文必须原样保留 ----------
+  // 广告识别靠模式匹配，误删正文不可逆、用户无从察觉，因此产品决策是
+  // 「不清广告，交给用户自己处理」。这里锁定该行为，防止以后被重新加回来。
+  const preserved = [
+    "更多精彩内容，请访问s🎺to55.c💻om",
+    "本章节来源于s🌶️to55.co💫m",
+    "𝐒𝐓𝐎𝟓𝟓.𝐂𝐎𝐌让您轻松阅读最新小说",
+    "“本台记者喻文波为您报导！”",
+    "他四十年的心血，尽在于此。",
+    "在极短时间内接受自己重生归来的现实后，尹瑶第一时间便打听起余烬的下落。"
+  ];
+  const withAds = ["第一章 起点", ...preserved, "", "第二章 旅途", "正文二。"].join("\n");
+  const adParsed = parseChaptersWithMeta(withAds);
+  const adJoined = adParsed.chapters.map((c) => c.content).join("\n");
+  for (const line of preserved) {
+    assert.ok(
+      adJoined.includes(line),
+      `该类内容应原样保留（不清广告是产品决策）：${line}`
+    );
+  }
+  console.log("✓ 广告行与类似广告的正文全部原样保留（不清广告）");
+
+  console.log("text cleaner tests passed (分隔线/重复标签/广告保留)");
 }
 
 run();

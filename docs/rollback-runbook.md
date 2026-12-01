@@ -10,7 +10,7 @@
 | 版本 | 包文件 | 大小 | SHA-256 |
 |------|--------|------|---------|
 | v1.0.0（v1.0.1 的回滚目标） | `dist/xyfy-txt-reader-v1.0.0.zip` | 151445 B | `b61586bf6200b71405201b11cbfa28d466c7ffb146532cee07f538eb9bd8b167` |
-| **v1.0.1（当前发布）** | `dist/xyfy-txt-reader-v1.0.1.zip` | 157262 B | `00242be0e52242de31d9a3b15808a4919da08bf1f6ffdd3e247b5a6e0f563dfb` |
+| **v1.0.1（当前发布）** | `dist/xyfy-txt-reader-v1.0.1.zip` | 155696 B | `6a1e3d83f75374a90420d9c56a7e7c35da4b2424edbef20d72c54680082d9875` |
 | v0.8.1（兜底） | `dist/xyfy-txt-reader-v0.8.1.zip` | 149080 B | `9fa0101ba9a6a2880a5a2ee2b265cd6025ac464177386b630e7f50e82d01b5fe` |
 
 两包均已上传 GitHub Release 附件，可长期取回：
