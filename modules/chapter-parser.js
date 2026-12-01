@@ -11,6 +11,8 @@
 //     例如「第3章 他走了很久，直到天亮」，若只按行尾长度卡，这种行会整行变成目录项，
 //     几十万字的书能切出两万多"章"，目录渲染直接卡死。
 
+import { stripNoiseLines } from "./text-cleaner.js";
+
 const MAX_TITLE_LENGTH = 60;
 const LEADING_SPACE = "[ \\t\\u3000]*";
 const FALLBACK_CHUNK_SIZE = 12000;
@@ -43,6 +45,15 @@ function freshPattern(pattern) {
 }
 
 function collectMatches(text) {
+  const lines = text.split("\n");
+  // 预先算出每行起始偏移，用于判断两个标题之间是否存在实质正文
+  const lineStarts = [];
+  let cursor = 0;
+  for (const line of lines) {
+    lineStarts.push(cursor);
+    cursor += line.length + 1;
+  }
+
   for (const pattern of CHAPTER_PATTERNS) {
     const matches = [];
     for (const match of text.matchAll(freshPattern(pattern))) {
@@ -53,11 +64,84 @@ function collectMatches(text) {
       matches.push({ title, index: match.index ?? 0 });
     }
     if (matches.length >= 2) {
-      return matches;
+      return dedupeLabeledHeadings(matches, lines, lineStarts);
     }
   }
 
   return [];
+}
+
+/**
+ * 合并「装饰框里的章目标签 + 紧随其后的同名正文标题」。
+ *
+ * 盗版站导出的 TXT 常写成：
+ *   ====================
+ *   第1章 招新          ← 标签（后面没有正文）
+ *   ====================
+ *
+ *   第1章 招新          ← 真正的标题
+ *   江城大学。
+ * 两行都命中标题正则，于是每章被切成「27 字的空章 + 真正文」两份，目录翻倍。
+ *
+ * 判定为重复标签需同时满足：
+ *   1. 两者标题完全相同
+ *   2. 前者正文去掉空白后为空（或只剩标题自身）
+ *   3. 两者之间不超过 LABEL_GAP_LINES 行（正常书的标题不会被隔几十行又重复一次）
+ * 满足即丢弃前者。正常书中「同名标题之间夹着大段正文」不会命中条件 2/3，不受影响。
+ */
+const LABEL_GAP_LINES = 6;
+
+/**
+ * 标题归一化：抹掉装饰标点，只留字母数字与 CJK，用于判断两行是否为"同一个标题"。
+ * 盗版站的标签行和正文标题常只差装饰符：
+ *   `第12章 忠~诚~！`  vs  `第12章 忠诚！`
+ *   `第87章 …（310求首订`  vs  `第87章 …（310求首订）`
+ * 精确比对会漏掉一半，归一化后才能配对。
+ */
+function normalizeTitle(title) {
+  let out = "";
+  for (const ch of title) {
+    if (/[a-zA-Z0-9]/.test(ch)) {
+      out += ch.toLowerCase();
+    } else if (ch >= "\u4e00" && ch <= "\u9fff") {
+      out += ch;
+    }
+  }
+  return out;
+}
+
+function dedupeLabeledHeadings(matches, lines, lineStarts) {
+  const result = [];
+  for (let i = 0; i < matches.length; i += 1) {
+    const current = matches[i];
+    const next = matches[i + 1];
+
+    if (!next || normalizeTitle(current.title) !== normalizeTitle(next.title)) {
+      result.push(current);
+      continue;
+    }
+
+    // 前者自身所在行到后者起始行之间的内容
+    const fromLine = lines.findIndex((_, idx) => lineStarts[idx] === current.index);
+    const toLine = lines.findIndex((_, idx) => lineStarts[idx] === next.index);
+    if (fromLine === -1 || toLine === -1 || toLine - fromLine > LABEL_GAP_LINES) {
+      result.push(current);
+      continue;
+    }
+
+    const between = lines
+      .slice(fromLine + 1, toLine)
+      .join("")
+      .replace(/\s+/g, "");
+    // 之间没有任何实质正文 → 前者是重复标签，丢弃
+    if (!between.length) {
+      continue;
+    }
+
+    result.push(current);
+  }
+
+  return result;
 }
 
 /** 在 [from, limit) 内找最近的段落边界，优先空行（\n\n），其次换行（\n） */
@@ -120,7 +204,9 @@ function fallbackChapters(text, chunkSize = FALLBACK_CHUNK_SIZE) {
  *             isFallback: boolean }}
  */
 export function parseChaptersWithMeta(text) {
-  const normalized = text.replace(/\r\n/g, "\n").trim();
+  // 先剔除版面分隔线与站点广告行，再做章节识别：否则 `====` 会被算进正文，
+  // 广告行也会跟着章节内容一起显示在阅读页里。
+  const normalized = stripNoiseLines(text.replace(/\r\n/g, "\n")).trim();
   const matches = collectMatches(normalized);
 
   if (!matches.length) {
@@ -131,14 +217,20 @@ export function parseChaptersWithMeta(text) {
     .map((entry, index) => {
       const start = entry.index;
       const end = matches[index + 1]?.index ?? normalized.length;
+      const block = normalized.slice(start, end);
+      // content 去掉首行标题本身：界面已在页眉单独显示标题，
+      // 正文再重复一遍会显得一格标题 + 一格正文，翻页时尤其明显。
+      const bodyStart = block.indexOf("\n");
+      const body = bodyStart === -1 ? "" : block.slice(bodyStart + 1);
       return {
         id: `chapter-${index + 1}`,
         title: entry.title,
         start,
         end,
-        content: normalized.slice(start, end).trim()
+        content: body.trim()
       };
     })
+    // 只有标题、没有正文的标签行会被过滤掉，不再生成空章
     .filter((chapter) => chapter.content.length > 0);
 
   if (!chapters.length) {
